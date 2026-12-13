@@ -43,23 +43,23 @@
   }
 
   /* ------------------------------------------------------------------------
-     Contact form — submits to Formspree.
+     Contact form — submits to Netlify Forms.
+
+     Netlify is the host, so there is no third-party form service to sign up
+     for and no endpoint ID to configure: Netlify detects the form by parsing
+     the deployed HTML (the name, data-netlify and hidden form-name attributes
+     on the <form>) and captures submissions posted back to the site itself.
 
      The single rule here: never tell a patient their enquiry was received
      unless the server confirmed it. Someone in pain who is told "the clinic
      will be in touch" and then hears nothing does not phone — they wait. So
      every path that is not a confirmed success shows the phone numbers
-     instead, including an unset endpoint, a network failure and a rejection
-     from Formspree.
+     instead — a network failure, and the 404 Netlify returns when form
+     detection has not run or the feature is switched off for the site.
+
+     Without JavaScript the form posts natively to its action and Netlify
+     captures it the same way, so the no-JS path works too.
      ------------------------------------------------------------------------ */
-
-  // Formspree endpoint ID — the part after /f/ in the URL Formspree gives you
-  // when you create the form. Replace the placeholder below with it.
-  var FORMSPREE_ID = "FORMSPREE_ID_HERE";
-
-  var FORMSPREE_PLACEHOLDER = "FORMSPREE_ID_HERE";
-  var formspreeConfigured = FORMSPREE_ID !== FORMSPREE_PLACEHOLDER &&
-                            /^[a-zA-Z0-9]{6,}$/.test(FORMSPREE_ID);
 
   // Shown whenever the enquiry did not get through. Kept as one string so the
   // fallback advice cannot drift between the different failure paths.
@@ -94,23 +94,19 @@
         return;
       }
 
-      if (!formspreeConfigured) {
-        // The form is live but has no destination. Say so plainly rather than
-        // accepting the enquiry into nothing.
-        setStatus("This form is not yet accepting enquiries. " + CALL_INSTEAD, "error");
-        return;
-      }
-
       setBusy(true);
       setStatus("Sending your enquiry…", "");
 
-      fetch("https://formspree.io/f/" + FORMSPREE_ID, {
+      // Netlify expects the submission url-encoded, posted to a path on the
+      // site. FormData carries the hidden form-name field, which is what
+      // Netlify matches the submission against.
+      fetch(form.getAttribute("action") || "/", {
         method: "POST",
-        headers: { Accept: "application/json" },
-        body: new FormData(form)
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(new FormData(form)).toString()
       })
         .then(function (response) {
-          if (!response.ok) throw new Error("Formspree responded " + response.status);
+          if (!response.ok) throw new Error("Netlify responded " + response.status);
           setStatus(
             "Thank you — your enquiry has been sent. The clinic will be in touch shortly.",
             "success"
